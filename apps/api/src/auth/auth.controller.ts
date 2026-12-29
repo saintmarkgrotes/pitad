@@ -13,6 +13,7 @@ import {
 } from './auth.schemas.js';
 import type { AuthUser } from './auth.types.js';
 import { ZodValidationPipe } from './zod-validation.pipe.js';
+import { Throttle } from '@nestjs/throttler';
 
 // @Public() opens a route; everything else needs a valid access token.
 @Controller('auth')
@@ -20,6 +21,7 @@ export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
   @Public()
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Post('register')
   async register(
     @Body(new ZodValidationPipe(registerSchema)) body: RegisterInput,
