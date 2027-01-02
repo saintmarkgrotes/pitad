@@ -8,7 +8,7 @@
     "packages/*"
   ],
   "scripts": {
-    "build:shared": "npm run build -w @pitad/shared",
+    "build:shared": "npm run build -w @pitad/shared -w @pitad/geo-core",
     "typecheck": "npm run build:shared && npm run typecheck --workspaces --if-present",
     "lint": "npm run build:shared && npm run lint --workspaces --if-present",
     "test": "npm run build:shared && npm run test --workspaces --if-present",
