@@ -1,8 +1,10 @@
-import { IDLE_SESSION, runReducer } from '@pitad/geo-core';
+import { IDLE_SESSION, restoreRun, type RunAction, runReducer } from '@pitad/geo-core';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import * as Location from 'expo-location';
-import { useEffect, useReducer, useState } from 'react';
+import { useCallback, useEffect, useReducer, useState } from 'react';
 import { z } from 'zod';
+
+import { appendAction, clearActions, readActions } from './run-log';
 
 const fixSchema = z.object({
   timestamp: z.number(),
@@ -14,6 +16,18 @@ const fixSchema = z.object({
 });
 
 const KEEP_AWAKE_TAG = 'run';
+const SAVE_ERROR = 'This run could not be saved. It will be lost if the app closes.';
+
+function loadSession() {
+  try {
+    const { session, added } = restoreRun(readActions());
+    if (added) appendAction(added);
+    return session;
+  } catch (error) {
+    console.warn('Could not restore the saved run', error);
+    return IDLE_SESSION;
+  }
+}
 
 /** Returns why tracking cannot start, or null when it can. */
 async function locationProblem(): Promise<string | null> {
@@ -28,10 +42,20 @@ async function locationProblem(): Promise<string | null> {
 
 /** Records a run while the app is open. Background tracking is a later step. */
 export function useRunTracker() {
-  const [session, dispatch] = useReducer(runReducer, IDLE_SESSION);
+  const [session, dispatch] = useReducer(runReducer, undefined, loadSession);
   const [error, setError] = useState<string | null>(null);
   const [accuracy, setAccuracy] = useState<number | null>(null);
   const isRunning = session.status === 'running';
+
+  /** Applies an action and saves it, so the run survives the app closing. */
+  const record = useCallback((action: RunAction) => {
+    dispatch(action);
+    try {
+      appendAction(action);
+    } catch {
+      setError(SAVE_ERROR);
+    }
+  }, []);
 
   useEffect(() => {
     if (!isRunning) return;
@@ -47,7 +71,7 @@ export function useRunTracker() {
         if (cancelled || !fix.success) return;
         const { latitude, longitude, accuracy: radius } = fix.data.coords;
         setAccuracy(radius);
-        dispatch({
+        record({
           type: 'point',
           point: {
             latitude,
@@ -70,13 +94,16 @@ export function useRunTracker() {
       subscription?.remove();
       void deactivateKeepAwake(KEEP_AWAKE_TAG);
     };
-  }, [isRunning]);
+  }, [isRunning, record]);
 
   const begin = async (type: 'start' | 'resume') => {
     try {
       const problem = await locationProblem();
       setError(problem);
-      if (!problem) dispatch({ type, now: Date.now() });
+      if (problem) return;
+      // A new run replaces whatever was saved before.
+      if (type === 'start') clearActions();
+      record({ type, now: Date.now() });
     } catch {
       setError('Could not check location access.');
     }
@@ -88,11 +115,16 @@ export function useRunTracker() {
     accuracy,
     start: () => void begin('start'),
     resume: () => void begin('resume'),
-    pause: () => dispatch({ type: 'pause', now: Date.now() }),
-    finish: () => dispatch({ type: 'finish', now: Date.now() }),
+    pause: () => record({ type: 'pause', now: Date.now() }),
+    finish: () => record({ type: 'finish', now: Date.now() }),
     reset: () => {
       setError(null);
       setAccuracy(null);
+      try {
+        clearActions();
+      } catch {
+        setError('Could not delete the saved run.');
+      }
       dispatch({ type: 'reset' });
     },
   };
