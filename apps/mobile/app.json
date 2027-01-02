@@ -37,7 +37,8 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "pitad uses your location to record the distance and pace of your runs."
+          "locationWhenInUsePermission": "pitad uses your location to record the distance and pace of your runs.",
+          "isAndroidForegroundServiceEnabled": true
         }
       ],
       "expo-sqlite"
