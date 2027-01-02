@@ -4,6 +4,8 @@ import { useColorScheme } from 'react-native';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import AppTabs from '@/components/app-tabs';
+// Registers the background location task as soon as the app loads.
+import '@/features/run/tracking';
 
 SplashScreen.preventAutoHideAsync();
 

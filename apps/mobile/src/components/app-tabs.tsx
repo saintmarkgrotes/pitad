@@ -1,33 +1,46 @@
-import { NativeTabs } from 'expo-router/native-tabs';
-import { useColorScheme } from 'react-native';
+import Feather from '@expo/vector-icons/Feather';
+import { Tabs } from 'expo-router';
 
-import { Colors } from '@/constants/theme';
+import { color } from '@/features/ui';
+
+const TABS = [
+  ['index', 'Home', 'home'],
+  ['explore', 'Explore', 'compass'],
+  ['record', 'Record', 'disc'],
+  ['training', 'Training', 'calendar'],
+  ['profile', 'Profile', 'user'],
+] as const;
 
 export default function AppTabs() {
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
-
   return (
-    <NativeTabs
-      backgroundColor={colors.background}
-      indicatorColor={colors.backgroundElement}
-      labelStyle={{ selected: { color: colors.text } }}
+    <Tabs
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: color.cobalt,
+        tabBarInactiveTintColor: color.ink,
+        tabBarStyle: {
+          position: 'absolute',
+          marginHorizontal: 12,
+          marginBottom: 16,
+          height: 68,
+          paddingTop: 6,
+          borderRadius: 34,
+          borderTopWidth: 0,
+          backgroundColor: color.white,
+          elevation: 8,
+        },
+      }}
     >
-      <NativeTabs.Trigger name="index">
-        <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon
-          src={require('@/assets/images/tabIcons/home.png')}
-          renderingMode="template"
+      {TABS.map(([name, title, icon]) => (
+        <Tabs.Screen
+          key={name}
+          name={name}
+          options={{
+            title,
+            tabBarIcon: ({ color: tint }) => <Feather name={icon} size={22} color={String(tint)} />,
+          }}
         />
-      </NativeTabs.Trigger>
-
-      <NativeTabs.Trigger name="explore">
-        <NativeTabs.Trigger.Label>Explore</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon
-          src={require('@/assets/images/tabIcons/explore.png')}
-          renderingMode="template"
-        />
-      </NativeTabs.Trigger>
-    </NativeTabs>
+      ))}
+    </Tabs>
   );
 }

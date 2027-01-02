@@ -19,6 +19,7 @@ apps/
 packages/
   config/       Shared tsconfig presets
   shared/       Types and constants used by both apps
+  geo-core/     Pure GPS math: distance, pace, splits, filtering
 infra/docker/   Local PostgreSQL/PostGIS and Redis
 docs/           Roadmap, conventions
 ```
