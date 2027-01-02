@@ -39,7 +39,8 @@
         {
           "locationWhenInUsePermission": "pitad uses your location to record the distance and pace of your runs."
         }
-      ]
+      ],
+      "expo-sqlite"
     ],
     "experiments": {
       "typedRoutes": true,
