@@ -4,6 +4,7 @@
   "main": "expo-router/entry",
   "dependencies": {
     "@expo/ui": "~58.0.28",
+    "@expo/vector-icons": "^15.0.2",
     "@pitad/geo-core": "*",
     "@pitad/shared": "*",
     "expo": "~58.0.25",
