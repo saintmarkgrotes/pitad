@@ -35,7 +35,7 @@ npx tsc --noEmit
 
 Add Expo-managed packages with `npx expo install <package>` from `apps/mobile`. Add workspace packages (such as `@pitad/shared`) by editing `package.json` and running `npm install` from the root.
 
-The app imports the compiled `packages/*`, so run `npm run build:shared` from the root first. Location tracking needs a development build: run `npx expo run:android` again after native dependencies change.
+The app imports the compiled `packages/*`, so run `npm run build:shared` from the root first. Location tracking needs a development build. After a pull that changes `app.json` plugins or native dependencies, run `npx expo prebuild --platform android --clean` and then `npx expo run:android` in `apps/mobile`.
 
 ## 4. Run the API (NestJS)
 
