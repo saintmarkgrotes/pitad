@@ -11,7 +11,9 @@ export default function HomeScreen() {
         <Text style={[ui.title, { color: color.white }]}>Ready when you are</Text>
       </Header>
       <View style={ui.body}>
-        <PillButton label="Get ready" icon="play" onPress={() => router.navigate('/record')} />
+        <View style={{ flexDirection: 'row' }}>
+          <PillButton label="Get ready" icon="play" onPress={() => router.navigate('/record')} />
+        </View>
       </View>
     </View>
   );
