@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { formatDuration, formatPace } from '@/features/run/format';
+import { RunMap } from '@/features/run/run-map';
 import { useRunTracker } from '@/features/run/use-run-tracker';
 import { color, Header, PillButton, ui } from '@/features/ui';
 
@@ -59,6 +60,7 @@ export default function RecordScreen() {
       </Header>
 
       <View style={ui.body}>
+        <RunMap segments={session.segments} status={status} />
         {status === 'idle' && <Text style={ui.title}>Ready to run</Text>}
         {weak && <Text style={ui.title}>Waiting for GPS</Text>}
         {status === 'running' && accuracy !== null && (
