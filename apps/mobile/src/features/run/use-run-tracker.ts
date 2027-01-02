@@ -2,18 +2,9 @@ import { IDLE_SESSION, restoreRun, type RunAction, runReducer } from '@pitad/geo
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import * as Location from 'expo-location';
 import { useCallback, useEffect, useReducer, useState } from 'react';
-import { z } from 'zod';
 
 import { appendAction, clearActions, readActions } from './run-log';
-
-const fixSchema = z.object({
-  timestamp: z.number(),
-  coords: z.object({
-    latitude: z.number().min(-90).max(90),
-    longitude: z.number().min(-180).max(180),
-    accuracy: z.number().nonnegative().nullable(),
-  }),
-});
+import { prepareTracking, startTracking, stopTracking } from './tracking';
 
 const KEEP_AWAKE_TAG = 'run';
 const SAVE_ERROR = 'This run could not be saved. It will be lost if the app closes.';
@@ -40,7 +31,7 @@ async function locationProblem(): Promise<string | null> {
   return null;
 }
 
-/** Records a run while the app is open. Background tracking is a later step. */
+/** Records a run. On Android it keeps going with the screen off. */
 export function useRunTracker() {
   const [session, dispatch] = useReducer(runReducer, undefined, loadSession);
   const [error, setError] = useState<string | null>(null);
@@ -58,49 +49,32 @@ export function useRunTracker() {
   }, []);
 
   useEffect(() => {
-    if (!isRunning) return;
+    // Also stops a service left over from a run that was cut off.
+    if (!isRunning) {
+      stopTracking().catch(() => setError('Could not stop location tracking. Restart the app.'));
+      return;
+    }
 
-    let cancelled = false;
-    let subscription: Location.LocationSubscription | undefined;
     void activateKeepAwakeAsync(KEEP_AWAKE_TAG);
-
-    Location.watchPositionAsync(
-      { accuracy: Location.Accuracy.BestForNavigation, timeInterval: 1000, distanceInterval: 0 },
-      (location) => {
-        const fix = fixSchema.safeParse(location);
-        if (cancelled || !fix.success) return;
-        const { latitude, longitude, accuracy: radius } = fix.data.coords;
-        setAccuracy(radius);
-        record({
-          type: 'point',
-          point: {
-            latitude,
-            longitude,
-            timestamp: fix.data.timestamp,
-            accuracy: radius ?? undefined,
-          },
-        });
-      },
-    )
-      .then((created) => {
-        // The run may have been paused while the watcher was starting.
-        if (cancelled) created.remove();
-        else subscription = created;
-      })
-      .catch(() => setError('Could not read your location. Pause, then resume to retry.'));
+    startTracking((point, saved) => {
+      setAccuracy(point.accuracy ?? null);
+      if (!saved) setError(SAVE_ERROR);
+      // Already saved by the tracker, so only update the screen.
+      dispatch({ type: 'point', point });
+    }).catch(() => setError('Could not read your location. Pause, then resume to retry.'));
 
     return () => {
-      cancelled = true;
-      subscription?.remove();
       void deactivateKeepAwake(KEEP_AWAKE_TAG);
+      stopTracking().catch(() => undefined);
     };
-  }, [isRunning, record]);
+  }, [isRunning]);
 
   const begin = async (type: 'start' | 'resume') => {
     try {
       const problem = await locationProblem();
       setError(problem);
       if (problem) return;
+      await prepareTracking();
       // A new run replaces whatever was saved before.
       if (type === 'start') clearActions();
       record({ type, now: Date.now() });
