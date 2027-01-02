@@ -35,9 +35,11 @@ npx tsc --noEmit
 
 Add Expo-managed packages with `npx expo install <package>` from `apps/mobile`. Add workspace packages (such as `@pitad/shared`) by editing `package.json` and running `npm install` from the root.
 
+The app imports the compiled `packages/*`, so run `npm run build:shared` from the root first. Location tracking needs a development build: run `npx expo run:android` again after native dependencies change.
+
 ## 4. Run the API (NestJS)
 
-Build the shared package, generate the Prisma client and apply the migrations (the database from step 2 must be running):
+Build the shared packages, generate the Prisma client and apply the migrations (the database from step 2 must be running):
 
 ```bash
 npm run build:shared
@@ -45,7 +47,7 @@ npm run prisma:generate -w @pitad/api
 npm run prisma:migrate -w @pitad/api
 ```
 
-The shared package's `dist` and the generated Prisma client (`apps/api/src/generated/`) are git-ignored, so `tsc` fails until you run these.
+The shared packages' `dist` and the generated Prisma client (`apps/api/src/generated/`) are git-ignored, so `tsc` fails until you run these.
 
 Start the API:
 
