@@ -1,98 +1,96 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
+import { paceSecondsPerKm, runningTimeMs, sessionDistanceMeters } from '@pitad/geo-core';
+import { useEffect, useState } from 'react';
+import { Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { BottomTabInset, Spacing } from '@/constants/theme';
+import { formatDuration, formatPace } from '@/features/run/format';
+import { useRunTracker } from '@/features/run/use-run-tracker';
 
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
+/** Below this the average pace swings too much to be useful. */
+const MIN_PACE_DISTANCE_M = 50;
+
+function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
+    <ThemedView style={styles.stat}>
+      <ThemedText type="title">{value}</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        {label}
+      </ThemedText>
+    </ThemedView>
   );
 }
 
-export default function HomeScreen() {
+function Button({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress}>
+      <ThemedView type="backgroundSelected" style={styles.button}>
+        <ThemedText type="smallBold">{label}</ThemedText>
+      </ThemedView>
+    </Pressable>
+  );
+}
+
+export default function RunScreen() {
+  const { session, error, accuracy, start, pause, resume, finish, reset } = useRunTracker();
+  const [now, setNow] = useState(() => Date.now());
+  const { status } = session;
+
+  useEffect(() => {
+    if (status !== 'running') return;
+    const timer = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(timer);
+  }, [status]);
+
+  const elapsedMs = runningTimeMs(session, now);
+  const meters = sessionDistanceMeters(session);
+  const pace = meters < MIN_PACE_DISTANCE_M ? null : paceSecondsPerKm(meters, elapsedMs / 1000);
+
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
+        <Stat label="Time" value={formatDuration(elapsedMs)} />
+        <Stat label="Distance (km)" value={(meters / 1000).toFixed(2)} />
+        <Stat label="Average pace (min/km)" value={formatPace(pace)} />
 
-        <ThemedText type="code" style={styles.code}>
-          get started
+        <ThemedText type="small" themeColor="textSecondary">
+          {accuracy === null
+            ? `Status: ${status}`
+            : `Status: ${status} · GPS ±${Math.round(accuracy)} m`}
         </ThemedText>
+        {error && <ThemedText type="small">{error}</ThemedText>}
 
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
-          />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
+        <ThemedView style={styles.buttons}>
+          {status === 'idle' && <Button label="Start" onPress={start} />}
+          {status === 'running' && <Button label="Pause" onPress={pause} />}
+          {status === 'paused' && <Button label="Resume" onPress={resume} />}
+          {(status === 'running' || status === 'paused') && (
+            <Button label="Finish" onPress={finish} />
+          )}
+          {status === 'finished' && <Button label="New run" onPress={reset} />}
         </ThemedView>
-
-        {Platform.OS === 'web' && <WebBadge />}
       </SafeAreaView>
     </ThemedView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
-  },
+  container: { flex: 1 },
   safeArea: {
     flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
-  },
-  heroSection: {
     alignItems: 'center',
     justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
     gap: Spacing.four,
+    padding: Spacing.four,
+    paddingBottom: BottomTabInset + Spacing.three,
   },
-  title: {
-    textAlign: 'center',
-  },
-  code: {
-    textTransform: 'uppercase',
-  },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
+  stat: { alignItems: 'center' },
+  buttons: { flexDirection: 'row', gap: Spacing.three },
+  button: {
+    paddingHorizontal: Spacing.five,
+    paddingVertical: Spacing.three,
+    borderRadius: Spacing.five,
   },
 });
